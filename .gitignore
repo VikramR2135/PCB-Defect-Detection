@@ -1,0 +1,31 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Secrets
+.env
+database/firebase_credentials.json
+
+# Generated data / outputs
+outputs/annotated/*
+outputs/reports/*
+outputs/temp/*
+!outputs/annotated/.gitkeep
+!outputs/reports/.gitkeep
+!outputs/temp/.gitkeep
+logs/*.log
+database/local_inspections.db
+
+# Models & datasets (large binary files - manage separately, e.g. Git LFS)
+models/*.pt
+models/*.onnx
+models/*.engine
+datasets/deeppcb_raw/
+datasets/yolo_format/
+runs/
+
+# IDE
+.vscode/
+.idea/

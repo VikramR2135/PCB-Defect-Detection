@@ -1,0 +1,31 @@
+# --- Core ---
+python-dotenv==1.0.1
+
+# --- Computer Vision ---
+opencv-python-headless==4.10.0.84
+numpy==1.26.4
+Pillow==10.4.0
+
+# --- AI / Detection ---
+ultralytics==8.2.103          # YOLOv8
+torch==2.4.1                  # CPU build by default; install a CUDA build manually on Jetson/GPU hosts
+torchvision==0.19.1
+
+# --- UI ---
+streamlit==1.38.0
+pandas==2.2.2
+
+# --- PDF Reporting ---
+reportlab==4.2.2
+
+# --- Cloud Database ---
+firebase-admin==6.5.0         # Firestore backend (optional - falls back to SQLite if unavailable)
+
+# --- MySQL alternative (optional, install manually if you switch backends) ---
+# mysql-connector-python==9.0.0
+
+# --- Real-time webcam (optional, Phase 7) ---
+# streamlit-webrtc==0.47.9
+
+# --- Dev / Testing ---
+pytest==8.3.3
