@@ -28,7 +28,10 @@ from ui.components import (
     render_defect_table,
     render_ai_analysis_panel,
     render_history_table,
+    render_calibration_report,
+    render_severity_summary,
 )
+from ui.compat import safe_image, safe_button, safe_download_button
 from utils.logger import get_logger
 from utils.validators import ValidationError, validate_file_extension, validate_file_size, validate_pcb_id
 
@@ -126,6 +129,13 @@ def main():
             st.caption("📷 Live webcam inspection is available as a future-ready module — "
                        "see `capture/webcam_stream.py` for the ready-to-enable hook.")
 
+            if st.session_state.raw_image is not None:
+                if safe_button("📌 Set as Calibration Reference (fixed rig)", use_container_width=True,
+                              help="On a fixed inspection rig, save this frame as the reference "
+                                   "so future inspections can detect and compensate for camera shift/tilt."):
+                    pipeline.set_calibration_reference(st.session_state.raw_image)
+                    st.success("Reference frame set. Camera shift/tilt will now be detected automatically.")
+
         else:
             folder_path = st.text_input("Folder path containing PCB images")
             batch_files = []
@@ -147,20 +157,20 @@ def main():
                     st.session_state.uploaded_filename = selected_file
 
         st.divider()
-        inspect_clicked = st.button("🚀 Inspect PCB", use_container_width=True, type="primary")
+        inspect_clicked = safe_button("🚀 Inspect PCB", use_container_width=True, type="primary")
 
         if st.session_state.inspection_output is not None:
             output = st.session_state.inspection_output
             st.divider()
             st.subheader("⬇️ Downloads")
             with open(output.pdf_path, "rb") as f:
-                st.download_button(
+                safe_download_button(
                     "Download PDF Report", data=f.read(),
                     file_name=os.path.basename(output.pdf_path), mime="application/pdf",
                     use_container_width=True,
                 )
             with open(output.annotated_image_path, "rb") as f:
-                st.download_button(
+                safe_download_button(
                     "Download Annotated Image", data=f.read(),
                     file_name=os.path.basename(output.annotated_image_path), mime="image/png",
                     use_container_width=True,
@@ -196,18 +206,22 @@ def main():
         with img_col1:
             st.caption("Original Image")
             if st.session_state.raw_image is not None:
-                st.image(cv2.cvtColor(st.session_state.raw_image, cv2.COLOR_BGR2RGB), use_container_width=True)
+                safe_image(cv2.cvtColor(st.session_state.raw_image, cv2.COLOR_BGR2RGB), use_container_width=True)
             else:
                 st.info("No image loaded yet.")
         with img_col2:
             st.caption("Detection Result (annotated)")
             if output is not None:
-                st.image(cv2.cvtColor(output.annotated_image, cv2.COLOR_BGR2RGB), use_container_width=True)
+                safe_image(cv2.cvtColor(output.annotated_image, cv2.COLOR_BGR2RGB), use_container_width=True)
                 st.caption("🔴 Critical  🟠 Moderate  🟢 Minor")
             else:
                 st.info("Run inspection to see results.")
 
         if output is not None:
+            st.divider()
+            st.subheader("🎛️ Adaptive Self-Calibration")
+            render_calibration_report(output.calibration_result)
+
             st.divider()
             st.subheader("✅ Pass / Fail Result")
             render_verdict_banner(output.verdict)
@@ -215,6 +229,7 @@ def main():
                 f"Processing time: {output.total_processing_time_seconds:.3f}s · "
                 f"Model: {output.model_used} · DB record: {output.db_record_id or 'n/a'}"
             )
+            render_severity_summary(output.verdict)
 
             st.divider()
             st.subheader("📋 Defect Table")
@@ -222,6 +237,7 @@ def main():
 
             st.divider()
             st.subheader("🧠 AI Analysis Panel")
+            st.caption("Includes AI Confidence Fusion, Defect Severity Index, and Repair Recommendations per defect.")
             render_ai_analysis_panel(output.verdict)
 
     # -------------------------------------------------------------- BOTTOM
@@ -231,7 +247,7 @@ def main():
     hist_col1, hist_col2 = st.columns([3, 1])
     with hist_col2:
         search_id = st.text_input("Search by PCB ID", key="search_pcb_id")
-        search_clicked = st.button("Search", use_container_width=True)
+        search_clicked = safe_button("Search", use_container_width=True)
 
     try:
         if search_clicked and search_id.strip():

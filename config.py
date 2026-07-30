@@ -38,7 +38,26 @@ YOLO_FALLBACK_WEIGHTS = "yolov8n.pt"
 YOLO_CONFIDENCE_THRESHOLD = 0.35
 YOLO_IOU_THRESHOLD = 0.45
 YOLO_IMAGE_SIZE = 640
-YOLO_DEVICE = "cpu"  # set to "0" for CUDA GPU, "cpu" for Raspberry Pi/Jetson without GPU accel
+def _detect_default_device() -> str:
+    """
+    Auto-detect whether a CUDA GPU is available and default to it.
+    Override any time via the YOLO_DEVICE environment variable
+    (e.g. YOLO_DEVICE=cpu to force CPU even with a GPU present, or
+    YOLO_DEVICE=1 to select a specific GPU on a multi-GPU machine).
+    """
+    env_override = os.environ.get("YOLO_DEVICE")
+    if env_override:
+        return env_override
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return "0"
+    except ImportError:
+        pass
+    return "cpu"
+
+
+YOLO_DEVICE = _detect_default_device()  # "0" (GPU) if a CUDA GPU is detected, else "cpu"
 
 # --------------------------------------------------------------------------
 # PCB defect classes (DeepPCB / PCB-DEFECT style taxonomy)
@@ -65,39 +84,136 @@ DEFECT_SEVERITY = {
     "missing_conductor": "Critical",
 }
 
-# Human-readable cause + recommendation, shown in the AI Analysis Panel
+# Human-readable cause + recommendation, shown in the AI Analysis Panel.
+# Extended with severity-index and repair-recommendation fields:
+#   base_severity_score   -> 0-10 starting point for the Defect Severity Index
+#   expected_failure      -> what happens to the board if shipped as-is
+#   repair_cost_inr       -> approximate repair cost in INR (edit for your currency/market)
+#   repair_time_minutes   -> approximate hands-on repair time
+#   replacement_part      -> suggested replacement component/material, if applicable
+#   inspection_steps      -> what a technician should check before/after repair
 DEFECT_KNOWLEDGE_BASE = {
     "missing_hole": {
         "cause": "Drilling process error or misaligned drill template during PCB fabrication.",
         "action": "Verify drill file alignment; re-drill or reject board if hole is load-bearing.",
+        "base_severity_score": 6.5,
+        "expected_failure": "Component cannot be mounted/soldered at this pad; assembly failure at this position.",
+        "repair_cost_inr": 25,
+        "repair_time_minutes": 6,
+        "replacement_part": "N/A (mechanical re-drill required, not a component swap)",
+        "inspection_steps": [
+            "Confirm hole is missing vs. merely under-etched/obscured by soldermask.",
+            "Check drill file registration against the Gerber/NC drill data.",
+            "Re-drill to spec if board material allows; otherwise reject.",
+        ],
     },
     "mouse_bite": {
         "cause": "Etching over-exposure or contamination causing small notches on the conductor edge.",
         "action": "Inspect trace width tolerance; rework if within repairable limits, else reject.",
+        "base_severity_score": 3.0,
+        "expected_failure": "Reduced trace cross-section may cause intermittent connectivity or premature failure under load.",
+        "repair_cost_inr": 10,
+        "repair_time_minutes": 3,
+        "replacement_part": "N/A (conductive epoxy / trace repair pen if within tolerance)",
+        "inspection_steps": [
+            "Measure remaining trace width against minimum design rule.",
+            "Apply conductive repair epoxy if within tolerance.",
+            "Re-test continuity after repair.",
+        ],
     },
     "open_circuit": {
         "cause": "Broken or incomplete copper trace, often from etching or handling damage.",
         "action": "Reject PCB - open circuits are not field-repairable without rerouting.",
+        "base_severity_score": 9.0,
+        "expected_failure": "PCB non-functional - the affected net has no continuity; dependent circuitry will not operate.",
+        "repair_cost_inr": 15,
+        "repair_time_minutes": 4,
+        "replacement_part": "Jumper wire (30AWG) bridging the break, if accessible",
+        "inspection_steps": [
+            "Continuity-test the affected net end-to-end.",
+            "Locate exact break point visually or via thermal/continuity probing.",
+            "Bridge with a fine jumper wire and re-test; reject if break is under a component.",
+        ],
     },
     "short_circuit": {
         "cause": "Unwanted copper bridge between two traces due to etching residue or solder bridging.",
         "action": "Reject PCB immediately - risk of component damage or fire if powered on.",
+        "base_severity_score": 9.5,
+        "expected_failure": "Power section failure - risk of component damage, overheating, or fire if the board is powered on.",
+        "repair_cost_inr": 15,
+        "repair_time_minutes": 4,
+        "replacement_part": "N/A (solder wick / bridge removal, not a component swap)",
+        "inspection_steps": [
+            "Visually confirm the bridging location under magnification.",
+            "Remove excess copper/solder with solder wick or a precision blade.",
+            "Re-test isolation resistance between the two nets before re-powering.",
+        ],
     },
     "spur": {
         "cause": "Excess copper protrusion left after etching, not part of the intended trace.",
         "action": "Trim spur if isolated from other traces; re-inspect clearance after rework.",
+        "base_severity_score": 2.5,
+        "expected_failure": "Usually cosmetic; risk of future short if spur grows toward an adjacent net over time/vibration.",
+        "repair_cost_inr": 5,
+        "repair_time_minutes": 2,
+        "replacement_part": "N/A (mechanical trim)",
+        "inspection_steps": [
+            "Confirm spur does not already bridge an adjacent net.",
+            "Trim with a precision blade or re-etch pass.",
+            "Re-inspect clearance against minimum design rule.",
+        ],
     },
     "spurious_copper": {
         "cause": "Residual copper left in unintended areas due to incomplete etching.",
         "action": "Clean/rework if isolated; reject if bridging active nets.",
+        "base_severity_score": 4.0,
+        "expected_failure": "Isolated residue is cosmetic; residue bridging active nets behaves like a short circuit.",
+        "repair_cost_inr": 8,
+        "repair_time_minutes": 3,
+        "replacement_part": "N/A (mechanical/chemical copper removal)",
+        "inspection_steps": [
+            "Check whether residue contacts any active net.",
+            "Remove with a precision blade or re-etch touch-up.",
+            "Re-test isolation resistance for adjacent nets.",
+        ],
     },
     "missing_conductor": {
         "cause": "A required conductive path was never formed - design/manufacturing mismatch.",
         "action": "Reject PCB - functional path is absent and board will not operate correctly.",
+        "base_severity_score": 9.7,
+        "expected_failure": "PCB non-functional - an entire required signal/power path is absent.",
+        "repair_cost_inr": 15,
+        "repair_time_minutes": 4,
+        "replacement_part": "Jumper wire (30AWG) routing the missing path, if geometrically feasible",
+        "inspection_steps": [
+            "Confirm against the schematic/netlist that a conductor is genuinely required here.",
+            "Route a jumper wire replicating the missing path if physically accessible.",
+            "Full continuity + isolation re-test before accepting the repair.",
+        ],
     },
 }
 
+# Common component-level defects the Repair Recommendation Engine can also
+# speak to when a detection's class name matches (useful once the model is
+# extended with component-presence classes, e.g. "missing_capacitor").
+COMPONENT_REPLACEMENT_HINTS = {
+    "missing_resistor": {"part": "Check schematic for value/package (e.g. 10k Ohm, 0805)", "time_minutes": 3},
+    "missing_capacitor": {"part": "100nF Ceramic Capacitor (confirm value from schematic)", "time_minutes": 2},
+    "missing_diode": {"part": "1N4148 or schematic-specified diode (check polarity)", "time_minutes": 3},
+    "missing_ic": {"part": "Schematic-specified IC (verify pinout/orientation before reflow)", "time_minutes": 8},
+}
+
 CRITICAL_SEVERITIES = {"Critical"}
+
+# --------------------------------------------------------------------------
+# Severity Index configuration (Novelty 3)
+# --------------------------------------------------------------------------
+# The final 0-10 Severity Index blends the defect type's base score with
+# the fused AI confidence (see analysis/confidence_fusion.py) - a high-
+# confidence Critical defect scores higher than a low-confidence one of
+# the same type, which a fixed per-class score alone cannot express.
+SEVERITY_INDEX_CONFIDENCE_WEIGHT = 0.30  # how much fused confidence can shift the base score
+SEVERITY_INDEX_CRITICAL_FLOOR = 8.0      # Critical-class defects never score below this
 
 # --------------------------------------------------------------------------
 # Preprocessing configuration

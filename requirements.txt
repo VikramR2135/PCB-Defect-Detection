@@ -8,11 +8,15 @@ Pillow==10.4.0
 
 # --- AI / Detection ---
 ultralytics==8.2.103          # YOLOv8
-torch==2.4.1                  # CPU build by default; install a CUDA build manually on Jetson/GPU hosts
-torchvision==0.19.1
+torch==2.4.1                  # plain `pip install -r requirements.txt` gets the CPU build.
+torchvision==0.19.1           # For NVIDIA GPU acceleration, instead run:
+                               #   pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
+                               # (cu121 = CUDA 12.1 build; check `nvidia-smi` for your driver's max
+                               # supported CUDA version and pick cu118/cu121/cu124 accordingly -
+                               # a build newer than your driver supports will silently run on CPU.)
 
 # --- UI ---
-streamlit==1.38.0
+streamlit==1.49.1
 pandas==2.2.2
 
 # --- PDF Reporting ---
