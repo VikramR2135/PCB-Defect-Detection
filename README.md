@@ -1,4 +1,4 @@
-# 🔍 PCB Real-Time Fault Identification System
+# PCB Real-Time Fault Identification System
 # models/
 
 A modular, production-ready computer-vision system for inspecting
@@ -15,7 +15,7 @@ changes — see `docs/EDGE_DEPLOYMENT.md`.
 
 ---
 
-## ✅ What's implemented
+## What's implemented
 
 | Module | Status | File(s) |
 |---|---|---|
@@ -42,7 +42,7 @@ missing cloud credentials.
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 pcb_inspection_system/
@@ -85,7 +85,7 @@ pcb_inspection_system/
 
 ---
 
-## 🚀 Quickstart
+## Quickstart
 
 ### 1. Install
 
@@ -141,7 +141,7 @@ pytest tests/ -v
 
 ---
 
-## 🖥️ UI Layout
+## UI Layout
 
 - **Left panel:** image source selector (upload / folder batch), PCB ID
   + inspector name fields, Inspect button, PDF/image download buttons
@@ -153,7 +153,7 @@ pytest tests/ -v
 
 ---
 
-## 🧠 Detected Defect Classes
+## Detected Defect Classes
 
 `missing_hole`, `mouse_bite`, `open_circuit`, `short_circuit`, `spur`,
 `spurious_copper`, `missing_conductor` — see `config.DEFECT_SEVERITY`
@@ -165,7 +165,7 @@ cause/recommendation text shown in the AI Analysis Panel.
 
 ---
 
-## 🔌 Switching to MySQL instead of Firebase
+## Switching to MySQL instead of Firebase
 
 `database/db_client.py` is written as a swappable-backend façade.
 Implement a `MySQLBackend` class with the same 4 methods as
@@ -175,7 +175,7 @@ Implement a `MySQLBackend` class with the same 4 methods as
 
 ---
 
-## 🛠️ Extending to Hardware (Raspberry Pi / Jetson Nano)
+## Extending to Hardware (Raspberry Pi / Jetson Nano)
 
 See `docs/EDGE_DEPLOYMENT.md` for OS setup, ONNX/TensorRT/NCNN export
 instructions, and a pre-flight checklist before going live on an
@@ -183,7 +183,7 @@ inspection line.
 
 ---
 
-## ⚠️ Known limitations / next steps
+## Known limitations / next steps
 
 - `models/best.pt` is **not included** — you must train it (dataset +
   training scripts are provided) or supply your own weights.
